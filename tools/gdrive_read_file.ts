@@ -1,4 +1,5 @@
 import { google } from "googleapis";
+import { PDFParse } from "pdf-parse";
 import { GDriveReadFileInput, InternalToolResponse } from "./types.js";
 
 export const schema = {
@@ -89,9 +90,22 @@ async function readGoogleDriveFile(
     { responseType: "arraybuffer" },
   );
   const mimeType = file.data.mimeType || "application/octet-stream";
+  const content = Buffer.from(res.data as ArrayBuffer);
+
+  if (mimeType === "application/pdf") {
+    const parser = new PDFParse({ data: content, verbosity: 0 });
+    const result = await parser.getText();
+    return {
+      name: file.data.name || fileId,
+      contents: {
+        mimeType: "text/plain",
+        text: result.text,
+      },
+    };
+  }
+
   const isText =
     mimeType.startsWith("text/") || mimeType === "application/json";
-  const content = Buffer.from(res.data as ArrayBuffer);
 
   return {
     name: file.data.name || fileId,
