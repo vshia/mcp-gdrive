@@ -1,4 +1,5 @@
 import { google } from "googleapis";
+import { PDFParse } from "pdf-parse";
 export const schema = {
     name: "gdrive_read_file",
     description: "Read contents of a file from Google Drive",
@@ -63,8 +64,19 @@ async function readGoogleDriveFile(fileId) {
     // For regular files download content
     const res = await drive.files.get({ fileId, alt: "media" }, { responseType: "arraybuffer" });
     const mimeType = file.data.mimeType || "application/octet-stream";
-    const isText = mimeType.startsWith("text/") || mimeType === "application/json";
     const content = Buffer.from(res.data);
+    if (mimeType === "application/pdf") {
+        const parser = new PDFParse({ data: content, verbosity: 0 });
+        const result = await parser.getText();
+        return {
+            name: file.data.name || fileId,
+            contents: {
+                mimeType: "text/plain",
+                text: result.text,
+            },
+        };
+    }
+    const isText = mimeType.startsWith("text/") || mimeType === "application/json";
     return {
         name: file.data.name || fileId,
         contents: {
